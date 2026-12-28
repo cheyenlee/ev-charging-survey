@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>電動車充電決策研究問卷</title>
-<link rel="stylesheet" href="../shared/survey.css?v=20261229">
+<link rel="stylesheet" href="../shared/survey.css?v=20261229d">
 </head>
 <body>
 <header class="bar">
@@ -13,18 +13,18 @@
   <span class="prog"><i><b id="pbar"></b></i><span id="ptxt">0%</span></span>
 </header>
 <main></main>
-<script>const APP = { exp: "1-1", ns: "ev:", prefix: "P", first: true }, SURVEY_VERSION = "1-1_R3.0";</script>
-<script src="params.js?v=20261229"></script>
-<script src="../shared/config.js?v=20261229"></script>
-<script src="../shared/survey.js?v=20261229"></script>
+<script>const APP = { exp: "1-1", ns: "ev:", prefix: "P", first: true }, SURVEY_VERSION = "1-1_R4.0";</script>
+<script src="params.js?v=20261229d"></script>
+<script src="../shared/config.js?v=20261229d"></script>
+<script src="../shared/survey.js?v=20261229d"></script>
 <script>
 /* 題目數值在 params.js，由影片生成程式依同一份設定檔產生：
    系統門檻 = 1%×距離 + 5；預測到站 = 門檻 + 餘裕；目前電量 = 預測到站 + 15 */
 const BLOCK = n => ITEMS.filter(i => i.type === "main" && i.block === n);
 const PR = id => ITEMS.find(i => i.id === id);
-const V = id => `videos/V11_${id}.mp4`, ST = id => `stills/V11_${id}.png`;
+const V = id => `videos_sys/V11_${id}.mp4`, ST = id => `stills_sys/V11_${id}.png`;
 const STIAS = ["我對這個路線系統有信心", "這個路線系統是可靠的", "我可以信任這個路線系統"];
-/* 橙線文字：system_min 為候選文字（須團隊與 IRB 確認），original 為 IRB 計畫書第 2 版文字 */
+/* 橙線文字：system_min 為目前使用的文字，original 為 IRB 計畫書第 2 版文字（上一版） */
 const LINE = {
   system_min: { alt: "系統設定的最低電量", li: "系統設定的最低電量，包含行駛至最近充電站所需的電量，以及 5 個百分點的預留電量。" },
   original: { alt: "開到最近充電站所需的電量", li: "抵達下一站後，再開到最近充電站所需的電量。" },
@@ -70,7 +70,7 @@ async function entryCheck() {
 const instructions = (again, key) => ask(key, () => page(`<h1>${again ? "請再看一次任務說明" : "第一部分：任務說明"}</h1>
   <p>請想像您開著一輛電動車配送貨物。車子從內湖場站出發，依序前往 C1 南港、C2 汐止，下一站是 C3 基隆。車上的路線系統會預測抵達下一站時還剩多少電，並給您建議。</p>
   <p>每一題先播放一段約 ${VIDEO_SEC} 秒的導航短片。地圖會跟著車子移動，抵達 C2 後拉遠，顯示往 C3 的路線；灰黑色虛線是從 C3 到最近充電站的路。右側圖示會顯示三項資訊：</p>
-  <figure><img src="stills/legend_11.png" alt="電池圖示說明：深色為預測到站電量，淡色斜線區塊為可能範圍，橙線為${LINE.alt}"><figcaption>電池圖示的讀法（數字為示意）。大圖固定顯示 0–45%，每一題的刻度都相同；左下小圖是同一顆電池的完整電量。</figcaption></figure>
+  <figure><img src="stills_sys/legend_11.png" alt="電池圖示說明：深色為預測到站電量，淡色斜線區塊為可能範圍，橙線為${LINE.alt}"><figcaption>電池圖示的讀法（數字為示意）。大圖固定顯示 0–45%，每一題的刻度都相同；左下小圖是同一顆電池的完整電量。</figcaption></figure>
   <ul class="plain">
     <li><b>深色</b>：系統預測您抵達下一站時的電量。</li>
     <li><b>淡色斜線區塊</b>：預測可能有誤差，實際電量有九成機會落在此範圍。</li>
@@ -79,7 +79,7 @@ const instructions = (again, key) => ask(key, () => page(`<h1>${again ? "請再�
   <p>短片播完後，請點選您的決定：<b>照建議直接前往</b>，或<b>先去充電</b>。先去充電需要繞路，大約多花 9 分鐘。接著請用滑桿回答您當下有多擔心電不夠。</p>
   <p>系統建議均依實際計算，是否照做由您自己決定，答案沒有對錯。地圖上的地名與道路為真實，充電站位置與距離為實驗設定。作答後不會顯示結果，直接進入下一題。</p>`, { btn: "我了解了" }));
 
-/* 理解檢核。original 沿用 IRB 附件的示例題；system_min 改成不在題幹透露答案的問法，並加一題確認橙線的定義（候選，須確認） */
+/* 理解檢核。original 沿用 IRB 附件的示例題；system_min 改成不在題幹透露答案的問法，並加一題確認橙線的定義（預留 5 個百分點） */
 const CC = WORDING === "original"
   ? [["CC1", `畫面中電池圖示的預測到站電量（深色）低於橙線（開到最近充電站所需的電量）。請問預測到站電量是否低於所需電量？`, ["是", "否"], "是"]]
   : [["CC1", `看這張圖，預測到站電量（深色）和系統設定的最低電量（橙線）相比，哪一個比較高？`, ["深色比較高", "橙線比較高", "一樣高"], "橙線比較高"],
@@ -87,7 +87,7 @@ const CC = WORDING === "original"
 async function comprehension() {
   for (let k = 1; ; k++) {
     const r = await ask("cc_" + k, () => page(`<h1>理解檢核</h1>
-    <figure><img src="stills/CC1.png" alt="電池圖示：深色頂端在 15%，橙線在 19%" style="max-width:620px"></figure>` +
+    <figure><img src="stills_sys/CC1.png" alt="電池圖示：深色頂端在 15%，橙線在 19%" style="max-width:620px"></figure>` +
     CC.map(([id, t, o]) => `<div class="q"><div class="qt">${t}</div>${radio(id, o, WORDING !== "original")}</div>`).join(""),
     { validate: () => CC.every(([id]) => val(id)) ? "" : "還有題目沒有回答。", collect: () => Object.fromEntries(CC.map(([id]) => [id, val(id)])) }));
     CC.forEach(([id, , , key]) => log({ kind: "comprehension", item_id: id, value: r[id], correct: r[id] === key ? 1 : 0, attempt: k }));
