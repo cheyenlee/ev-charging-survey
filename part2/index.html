@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>電動車充電決策研究問卷</title>
-<link rel="stylesheet" href="../shared/survey.css">
+<link rel="stylesheet" href="../shared/survey.css?v=20261229">
 </head>
 <body>
 <header class="bar">
@@ -14,9 +14,9 @@
 </header>
 <main></main>
 <script>const APP = { exp: "1-2", ns: "ev:", prefix: "P", first: false }, SURVEY_VERSION = "1-2_R3.0", ANIMATION_VERSION = "A";</script>
-<script src="params.js"></script>
-<script src="../shared/config.js"></script>
-<script src="../shared/survey.js"></script>
+<script src="params.js?v=20261229"></script>
+<script src="../shared/config.js?v=20261229"></script>
+<script src="../shared/survey.js?v=20261229"></script>
 <script>
 /* 參數與 spec_1-2 相同：實際 1 分鐘 = 0.2 秒；等待較多的一站行駛 5 分鐘；適應性題每組 4 步 */
 /* FIXED、STEPS、FINAL、WAIT_DIFFS、HEAVY_DRIVE、LIGHT_WAIT 在 params.js，由影片生成程式依同一份設定檔產生 */
@@ -140,7 +140,7 @@ async function block(fmt, k) {
   log({ kind: "post", item_id: "C3_impatience", value: post[1] });
   log({ kind: "post", item_id: "C4_zero_wait", value: post[2] });
   step();
-  await exportPage("第二部分完成了", nextLink("1-2", "第三部分"));
+  await exportPage("第二部分完成了", () => nextLink("1-2", "第三部分"));
 })();
 </script>
 </body>

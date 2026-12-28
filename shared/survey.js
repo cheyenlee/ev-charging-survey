@@ -217,7 +217,7 @@ async function exportPage(title, bodyHTML) {
   log({ kind: "quality", item_id: "fast_pages", value: S.st.fastPages || 0 });
   if (S.st.status !== "complete") { S.st.status = "complete"; S.st.completed = nowISO(); save(); const d = doneList(S.pid); if (!d.includes(APP.exp)) { d.push(APP.exp); Store.set("done:" + S.pid, d); } }
   const b = $("#stopbtn"); if (b) b.remove(); $("#pbar").style.width = "100%"; $("#ptxt").textContent = "100%";
-  main().innerHTML = `<section class="sheet"><h1>${title}</h1><div id="sendbox"></div>${bodyHTML}</section>`;
+  main().innerHTML = `<section class="sheet"><h1>${title}</h1><div id="sendbox"></div>${bodyHTML()}</section>`;
   sendBox();
 }
 

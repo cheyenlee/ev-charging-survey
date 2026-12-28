@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>電動車充電決策研究問卷</title>
-<link rel="stylesheet" href="../shared/survey.css">
+<link rel="stylesheet" href="../shared/survey.css?v=20261229">
 </head>
 <body>
 <header class="bar">
@@ -14,9 +14,9 @@
 </header>
 <main></main>
 <script>const APP = { exp: "1-1", ns: "ev:", prefix: "P", first: true }, SURVEY_VERSION = "1-1_R3.0";</script>
-<script src="params.js"></script>
-<script src="../shared/config.js"></script>
-<script src="../shared/survey.js"></script>
+<script src="params.js?v=20261229"></script>
+<script src="../shared/config.js?v=20261229"></script>
+<script src="../shared/survey.js?v=20261229"></script>
 <script>
 /* 題目數值在 params.js，由影片生成程式依同一份設定檔產生：
    系統門檻 = 1%×距離 + 5；預測到站 = 門檻 + 餘裕；目前電量 = 預測到站 + 15 */
@@ -167,7 +167,7 @@ async function blockEnd(tag) {
     await blockEnd(k + 1);
     if (k === 0) await ask("rest", () => page(`<h1>休息一下</h1><p>第一個區塊完成了。您可以休息片刻，準備好再繼續。</p>`, { btn: "開始第二個區塊" }));
   }
-  await exportPage("第一部分完成了", nextLink("1-1", "第二部分"));
+  await exportPage("第一部分完成了", () => nextLink("1-1", "第二部分"));
 })();
 </script>
 </body>
