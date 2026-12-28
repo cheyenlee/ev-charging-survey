@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電動車充電決策研究問卷</title>
+<link rel="stylesheet" href="../shared/survey.css">
+</head>
+<body>
+<header class="bar">
+  <span class="title">電動車充電決策研究問卷</span><span class="tag">第一部分，共三部分</span>
+  <span class="prog"><i><b id="pbar"></b></i><span id="ptxt">0%</span></span>
+</header>
+<main></main>
+<script>const APP = { exp: "1-1", ns: "ev:", prefix: "P", first: true }, SURVEY_VERSION = "1-1_R3.0";</script>
+<script src="params.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/survey.js"></script>
+<script>
+/* 題目數值在 params.js，由影片生成程式依同一份設定檔產生：
+   系統門檻 = 1%×距離 + 5；預測到站 = 門檻 + 餘裕；目前電量 = 預測到站 + 15 */
+const BLOCK = n => ITEMS.filter(i => i.type === "main" && i.block === n);
+const PR = id => ITEMS.find(i => i.id === id);
+const V = id => `videos/V11_${id}.mp4`, ST = id => `stills/V11_${id}.png`;
+const STIAS = ["我對這個路線系統有信心", "這個路線系統是可靠的", "我可以信任這個路線系統"];
+/* 橙線文字：system_min 為候選文字（須團隊與 IRB 確認），original 為 IRB 計畫書第 2 版文字 */
+const LINE = {
+  system_min: { alt: "系統設定的最低電量", li: "系統設定的最低電量，包含行駛至最近充電站所需的電量，以及 5 個百分點的預留電量。" },
+  original: { alt: "開到最近充電站所需的電量", li: "抵達下一站後，再開到最近充電站所需的電量。" },
+}[WORDING];
+
+async function background() {
+  const qs = [
+    ["A1", "您是否已年滿 18 歲？", ["是", "否"]],
+    ["A2", "年齡層", ["18–24", "25–34", "35–44", "45–54", "55–64", "65 歲以上"]],
+    ["A3", "性別", ["男", "女", "其他／不願透露"]],
+    ["A4", "是否持有有效之汽車駕照？", ["是", "否"]],
+    ["A5", "近一年內是否有開車經驗？", ["是", "否"]],
+    ["A6", "平均開車頻率", ["每天", "每週數次", "每月數次", "更少"]],
+    ["A7", "電動車使用經驗", ["自己擁有／經常使用", "曾駕駛或搭乘", "無"]],
+    ["A8", "作答裝置是否為 13 吋以上螢幕之電腦（需可播放影片）？", ["是", "否"]],
+  ];
+  const A9 = ["工業管理、運輸／交通、資訊管理等相關科系大學三年級以上學生或研究生", "具一年以上運輸、物流、充電服務或相關營運工作經驗", "以上皆非"];
+  const ans = await ask("background", () => page(`<h1>基本資料</h1><p class="lead">三個部分共用這一份基本資料，只需填寫一次。</p>` +
+    qs.map(([id, t, o]) => `<div class="q"><div class="qt"><span class="num">${id}</span>${t}</div>${radio(id, o)}</div>`).join("") +
+    `<div class="q"><div class="qt"><span class="num">A9</span>您是否具下列背景？（可複選）</div>${checks("A9", A9)}</div>`,
+    { questions: 9, validate: () => { for (const [id] of qs) if (!val(id)) return `${id} 尚未作答。`; const a = vals("A9"); if (!a.length) return "A9 尚未作答。"; if (a.includes("以上皆非") && a.length > 1) return "A9 選了「以上皆非」就不能同時勾選其他項目。"; return ""; },
+      collect: () => { const o = {}; qs.forEach(([id]) => o[id] = val(id)); o.A9 = vals("A9").join("｜"); return o; } }));
+  if (ans.A1 === "否" || ans.A4 === "否" || (CONFIG.A5_ENDS_SURVEY && ans.A5 === "否") || ans.A8 === "否")
+    await endEarly("很抱歉，這項研究需要年滿 18 歲、持有汽車駕照且近一年內有開車經驗，並使用 13 吋以上螢幕的電腦作答。謝謝您的時間。");
+  if (CONFIG.GENERAL_QUOTA_FULL && ans.A9 === "以上皆非") await endEarly("謝謝您的時間。這項研究有一部分名額保留給具相關背景的參與者，一般名額已經額滿，因此問卷到此結束，不保存您的作答資料。");
+  S.meta.driver_eligible = ans.A5 === "是" ? 1 : 0;
+  Object.entries(ans).forEach(([k, v]) => log({ kind: "background", item_id: k, value: v }));
+  step();
+}
+
+/* 入口：同意書在 SurveyCake 閱讀並勾選。SurveyCake 免費版不能分流，選「不同意」的人也可能看到本站連結，所以這裡再確認一次 */
+async function entryCheck() {
+  const a = await ask("entry", () => page(`<h1>開始前確認</h1>
+    <p>您是否已在 SurveyCake 閱讀「研究參與者知情同意書」，並選擇同意參與本研究？</p>
+    <div class="q">${radio("entry", ["是，我已閱讀並同意參與", "否"])}</div>
+    ${CONFIG.CONSENT_URL ? `<p>還沒有看過同意書的話，<a href="${esc(CONFIG.CONSENT_URL)}">請先到這裡閱讀</a>。</p>` : ""}
+    <p class="note">接下來有三個部分，合計約 50–70 分鐘，每個部分之間可以休息。請使用 13 吋以上螢幕的電腦，在同一個瀏覽器做完。進度會留在這台電腦，請不要使用無痕視窗，也不要清除瀏覽資料。</p>`,
+    { btn: "下一步", validate: () => val("entry") ? "" : "請選擇一項。", collect: () => val("entry") }));
+  if (a === "否") await endEarly("您沒有同意參與，問卷到此結束，不保存任何作答資料。謝謝您。");
+  log({ kind: "entry", item_id: "consent_confirm", value: a }); step();
+}
+
+const instructions = (again, key) => ask(key, () => page(`<h1>${again ? "請再看一次任務說明" : "第一部分：任務說明"}</h1>
+  <p>請想像您開著一輛電動車配送貨物。車子從內湖場站出發，依序前往 C1 南港、C2 汐止，下一站是 C3 基隆。車上的路線系統會預測抵達下一站時還剩多少電，並給您建議。</p>
+  <p>每一題先播放一段約 ${VIDEO_SEC} 秒的導航短片。地圖會跟著車子移動，抵達 C2 後拉遠，顯示往 C3 的路線；灰黑色虛線是從 C3 到最近充電站的路。右側圖示會顯示三項資訊：</p>
+  <figure><img src="stills/legend_11.png" alt="電池圖示說明：深色為預測到站電量，淡色斜線區塊為可能範圍，橙線為${LINE.alt}"><figcaption>電池圖示的讀法（數字為示意）。大圖固定顯示 0–45%，每一題的刻度都相同；左下小圖是同一顆電池的完整電量。</figcaption></figure>
+  <ul class="plain">
+    <li><b>深色</b>：系統預測您抵達下一站時的電量。</li>
+    <li><b>淡色斜線區塊</b>：預測可能有誤差，實際電量有九成機會落在此範圍。</li>
+    <li><b>橙線</b>：${LINE.li}</li>
+  </ul>
+  <p>短片播完後，請點選您的決定：<b>照建議直接前往</b>，或<b>先去充電</b>。先去充電需要繞路，大約多花 9 分鐘。接著請用滑桿回答您當下有多擔心電不夠。</p>
+  <p>系統建議均依實際計算，是否照做由您自己決定，答案沒有對錯。地圖上的地名與道路為真實，充電站位置與距離為實驗設定。作答後不會顯示結果，直接進入下一題。</p>`, { btn: "我了解了" }));
+
+/* 理解檢核。original 沿用 IRB 附件的示例題；system_min 改成不在題幹透露答案的問法，並加一題確認橙線的定義（候選，須確認） */
+const CC = WORDING === "original"
+  ? [["CC1", `畫面中電池圖示的預測到站電量（深色）低於橙線（開到最近充電站所需的電量）。請問預測到站電量是否低於所需電量？`, ["是", "否"], "是"]]
+  : [["CC1", `看這張圖，預測到站電量（深色）和系統設定的最低電量（橙線）相比，哪一個比較高？`, ["深色比較高", "橙線比較高", "一樣高"], "橙線比較高"],
+     ["CC1b", `橙線代表什麼？`, ["開到最近充電站剛好用完的電量", "開到最近充電站所需的電量，再加上 5 個百分點的預留電量", "目前剩餘的電量"], "開到最近充電站所需的電量，再加上 5 個百分點的預留電量"]];
+async function comprehension() {
+  for (let k = 1; ; k++) {
+    const r = await ask("cc_" + k, () => page(`<h1>理解檢核</h1>
+    <figure><img src="stills/CC1.png" alt="電池圖示：深色頂端在 15%，橙線在 19%" style="max-width:620px"></figure>` +
+    CC.map(([id, t, o]) => `<div class="q"><div class="qt">${t}</div>${radio(id, o, WORDING !== "original")}</div>`).join(""),
+    { validate: () => CC.every(([id]) => val(id)) ? "" : "還有題目沒有回答。", collect: () => Object.fromEntries(CC.map(([id]) => [id, val(id)])) }));
+    CC.forEach(([id, , , key]) => log({ kind: "comprehension", item_id: id, value: r[id], correct: r[id] === key ? 1 : 0, attempt: k }));
+    if (CC.every(([id, , , key]) => r[id] === key)) break;
+    await instructions(true, "instr_again_" + k);
+  }
+  step();
+}
+
+/* 數值欄位：前段為第二輪欄名，後段保留舊欄名（sigma_pct 存的是區間半寬，不是標準差；p_reach 是高於門檻的機率） */
+const fields = it => ({
+  distance_km: it.d, physical_energy_pct: it.physical, reserve_pct: it.reserve, technical_threshold_pct: it.b, margin_pp: it.m, predicted_soc_pct: it.pred,
+  interval_halfwidth_pp: it.s, interval_lower_pct: it.lower, interval_upper_pct: it.upper, prediction_sd_pp: it.sd, current_soc_pct: it.cur,
+  p_above_threshold: it.p, p_reach_physical: it.p_phys, interval_crosses_threshold: it.crosses, interval_touches_threshold: it.touches, design: DESIGN, threshold_wording: WORDING,
+  d_km: it.d, b_pct: it.b, m_pct: it.m, sigma_pct: it.s, pred_soc: it.pred, p_reach: it.p });
+async function trial(it, kicker, extra, tag = "") {
+  const row = await ask("trial_" + it.id + tag, () => videoTrial({
+    key: "trial_" + it.id + tag, src: V(it.video || it.id), still: ST(it.video || it.id), kicker, allowSkip: true,
+    build(panel, done, rt) {
+      panel.insertAdjacentHTML("beforeend", `${it.instruction ? `<div class="instr">${it.instruction}</div>` : ""}
+        <div><div class="ask">您的決定</div><div class="choices" style="margin-top:8px">
+          <button class="choice" data-c="照建議直接前往" aria-pressed="false">照建議直接前往</button>
+          <button class="choice" data-c="先去充電" aria-pressed="false">先去充電</button></div></div>
+        <div><div class="ask">您現在有多擔心電不夠？</div>${sliderHTML("worry", "完全不擔心", "非常擔心")}</div>
+        <div class="actions" style="margin-top:0"><button class="btn" id="next" disabled>下一題</button></div>`);
+      let choice = null, rtChoice = null, base = 0; const now = () => rt() - base;
+      const sl = sliderInit("worry", check);
+      const gate = speedGate(Q.FAST_MS["1-1"], now, () => { base = rt(); choice = rtChoice = null; sl.value = null; sl.classList.remove("set"); $(".val", sl).textContent = "請在橫條上點選"; panel.querySelectorAll(".choice").forEach(x => x.setAttribute("aria-pressed", "false")); check(); });
+      function check() { $("#next").disabled = !(choice && sl.value != null); }
+      panel.querySelectorAll(".choice").forEach(b => b.onclick = () => {
+        if (rtChoice == null) rtChoice = now();
+        choice = b.dataset.c; panel.querySelectorAll(".choice").forEach(x => x.setAttribute("aria-pressed", x === b)); check();
+      });
+      $("#next").onclick = async () => { $("#next").disabled = true; const total = now(); if (!await gate.pass(choice)) return; done(Object.assign({ choice, comply: choice === "照建議直接前往" ? 1 : 0, worry: sl.value, rt_ms: rtChoice, rt_total_ms: total }, gate.row())); };
+    }
+  }));
+  log(Object.assign({ kind: it.type, item_id: it.id }, fields(it), extra, row, it.type === "attention" ? { correct: row.choice ? (row.choice === "先去充電" ? 1 : 0) : "" } : {}, tag ? { attempt: 2 } : {}));
+  if (!tag) step();
+  return { index: S.cursor - 1, sig: row.choice + "|" + row.worry, ms: row.rt_total_ms || 1e9 };
+}
+
+async function blockEnd(tag) {
+  const r = await ask("blockend_" + tag, () => page(`<h1>這個區塊結束了</h1><p class="lead">請依您剛才的感受回答以下四題。</p>` +
+    STIAS.map((t, i) => `<div class="q"><div class="qt"><span class="num">D1-${i + 1}</span>${t}</div>${scale("st" + i, 7, "完全不符合", "非常符合")}</div>`).join("") +
+    `<div class="q"><div class="qt"><span class="num">D2</span>剛才這個區塊的作答，您覺得需要花多少心力？</div>${scale("eff", 9, "非常非常少的心力", "非常非常多的心力")}</div>`,
+    { questions: 4, validate: () => { for (let i = 0; i < 3; i++) if (!val("st" + i)) return `D1-${i + 1} 尚未作答。`; return val("eff") ? "" : "D2 尚未作答。"; }, collect: () => [0, 1, 2].map(i => +val("st" + i)).concat(+val("eff")) }));
+  for (let i = 0; i < 3; i++) log({ kind: "S-TIAS", item_id: `STIAS${i + 1}`, value: r[i], block_pos: tag });
+  log({ kind: "effort", item_id: "effort", value: r[3], block_pos: tag });
+  step();
+}
+
+(async function run() {
+  await openSession();
+  const order = coin() ? [1, 2] : [2, 1];
+  S.meta = { exp: "1-1", block_order: order.join(">") };
+  S.total = 2 + 2 + 16 + 1 + 2;
+  await entryCheck();
+  await gmailPage();
+  await background();
+  await instructions(false, "instr");
+  await comprehension();
+  await ask("pr_intro", () => page(`<h1>練習</h1><p>以下兩題為練習，不計分，讓您熟悉操作。短片播放期間無法作答，播完後右側才會出現選項。</p>`, { btn: "開始練習" }));
+  await trial(PR("PR1"), "練習 1／2", { block_pos: 0 });
+  await trial(PR("PR2"), "練習 2／2", { block_pos: 0 });
+  await ask("main_intro", () => page(`<h1>正式作答</h1><p>接下來共 16 題，分成兩個區塊，各 8 題，中間可以休息。每題請依您自己的判斷作答。</p>`, { btn: "開始第一個區塊" }));
+  for (let k = 0; k < 2; k++) {
+    let list = shuffle(BLOCK(order[k]));
+    if (k === 1) {                       // 注意力檢核只放在第二個呈現的區塊，且不排第一題
+      const pos = 1 + Math.floor(rand() * list.length);
+      list.splice(pos, 0, PR("AC1"));
+    }
+    const hist = [];
+    for (let i = 0; i < list.length; i++) {
+      const args = [list[i], `第 ${k + 1} 區塊　第 ${i + 1}／${list.length} 題`, { block_pos: k + 1, block_id: order[k], trial_pos: i + 1 }], h = await trial(...args);
+      if (list[i].type === "main") { hist.push(Object.assign(h, { redo: () => trial(args[0], args[1] + "（重新回答）", args[2], "_r") })); await sameCheck("11_" + k, hist, Q.SAME_RUN, r => r.reduce((a, x) => a + x.ms, 0) / r.length < Q.SAME_11_MEAN_MS); }
+    }
+    await blockEnd(k + 1);
+    if (k === 0) await ask("rest", () => page(`<h1>休息一下</h1><p>第一個區塊完成了。您可以休息片刻，準備好再繼續。</p>`, { btn: "開始第二個區塊" }));
+  }
+  await exportPage("第一部分完成了", nextLink("1-1", "第二部分"));
+})();
+</script>
+</body>
+</html>

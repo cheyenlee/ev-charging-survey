@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電動車充電決策研究問卷</title>
+<link rel="stylesheet" href="../shared/survey.css">
+</head>
+<body>
+<header class="bar">
+  <span class="title">電動車充電決策研究問卷</span><span class="tag">第三部分，共三部分</span>
+  <span class="prog"><i><b id="pbar"></b></i><span id="ptxt">0%</span></span>
+</header>
+<main></main>
+<script>const APP = { exp: "1-3", ns: "ev:", prefix: "P", first: false }, SURVEY_VERSION = "1-3_R3.0";</script>
+<script src="items.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/survey.js"></script>
+<script>
+/* 題庫 D13 由 tools/make_items.py 產生。三種介面逐層增加，前一層的內容原封不動保留：
+   A 數值表格；B 同一張表格＋圖；C 同一張表格＋同一張圖＋固定模板文字。
+   圖與文字只重複表格裡已有的數字，不排序、不標示最佳站、不給建議。 */
+const FMT = { A: "介面 A（數值表格）", B: "介面 B（數值＋圖像化）", C: "介面 C（數值＋圖像化＋文字說明）" };
+const ORDERS = ["ABC", "ACB", "BAC", "BCA", "CAB", "CBA"];
+const X = 60, COLS = [9, 10, 10, 10, 14, 17, 14, 16];       // 時間軸上限（分鐘）與欄寬（%）
+const C_T = "#3b6fb6", C_W = "#e08a2e", C_C = "#a3a7ad", C_L = "#5d636b";
+const hatch = `<defs><pattern id="hw" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f6d9b3"/><rect width="3" height="6" fill="${C_W}"/></pattern></defs>`;
+const tagNo = (x, y, n) => `<g><circle cx="${x}" cy="${y}" r="9.5" fill="#111"/><text x="${x}" y="${y + 4.6}" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">${n}</text></g>`;
+/* 長條一律從 0 開始、三站同一刻度、等比例縮放，不截斷座標軸 */
+const timeBar = (s, no) => { const k = 420 / X, seg = (x, w, f) => w ? `<rect x="${x * k}" y="4" width="${w * k}" height="20" fill="${f}"/>` : ""; let g = ""; for (let v = 0; v <= X; v += 10) g += `<line x1="${v * k}" x2="${v * k}" y1="0" y2="28" stroke="#cfd3d9"/>`; return `<svg viewBox="0 0 422 28" aria-hidden="true">${hatch}${g}${seg(0, s.T, C_T)}${seg(s.T, s.W, "url(#hw)")}${seg(s.T + s.W, s.C, C_C)}${no ? tagNo(s.T * k / 2, 14, 1) + tagNo((s.T + s.W / 2) * k, 14, 2) + tagNo((s.T + s.W + s.C / 2) * k, 14, 3) + tagNo(s.F * k + 14, 14, 4) : ""}</svg>`; };
+const loadBar = (s, no) => { let q = ""; for (let i = 0; i < s.Q; i++) q += `<circle cx="${312 + i * 24}" cy="14" r="8.5" fill="#fff" stroke="#222" stroke-width="2.2"/>`; return `<svg viewBox="0 0 451 28" aria-hidden="true"><rect x="1" y="4" width="280" height="20" fill="#fff" stroke="#8b919a"/><rect x="1" y="4" width="${280 * s.L / 100}" height="20" fill="${C_L}"/><line x1="141" x2="141" y1="0" y2="28" stroke="#cfd3d9"/>${q}${no ? tagNo(280 * s.L / 200, 14, 5) + tagNo(312 + s.Q * 24, 14, 6) : ""}</svg>`; };
+const words = s => `行駛 ${s.T} 分，等待 ${s.W} 分，充電 ${s.C} 分，從現在起 ${s.F} 分後充電完成；${s.N} 樁中 ${s.U} 樁使用中，負載率 ${s.L}%，排隊 ${s.Q} 輛。`;
+function board(sts, f, no) {
+  const axis = `<svg viewBox="0 0 422 34" aria-hidden="true">${[0, 10, 20, 30, 40, 50, 60].map(v => `<text x="${v * 7}" y="13" font-size="13" fill="#3d444d" text-anchor="${v ? v === 60 ? "end" : "middle" : "start"}">${v}</text>`).join("")}<text x="0" y="31" font-size="13" fill="#3d444d">時間（分鐘，從現在起算）</text></svg>`;
+  const axisL = `<svg viewBox="0 0 451 34" aria-hidden="true">${[[0, "start"], [50, "middle"], [100, "end"]].map(([v, a]) => `<text x="${1 + v * 2.8}" y="13" font-size="13" fill="#3d444d" text-anchor="${a}">${v}%</text>`).join("")}<text x="0" y="31" font-size="13" fill="#3d444d">站點負載率</text><text x="302" y="31" font-size="13" fill="#3d444d">排隊車輛</text></svg>`;
+  let h = `<div class="board" data-f="${f}"><table><colgroup>${COLS.map(c => `<col style="width:${c}%">`).join("")}</colgroup><thead><tr>${["站點", "行駛時間<br>（分）", "預估等待<br>時間（分）", "充電時間<br>（分）", "預估充電完成<br>（從現在起，分）", "使用中／總樁數", "站點負載率", "排隊車輛（輛）"].map(t => `<th scope="col">${t}</th>`).join("")}</tr></thead>`;
+  for (const s of sts) {
+    h += `<tbody><tr class="n"><td>${s.id} 號站</td><td>${s.T}</td><td>${s.W}</td><td>${s.C}</td><td>${s.F}</td><td>${s.U}／${s.N}</td><td>${s.L}%</td><td>${s.Q}</td></tr>`;
+    if (f !== "A") h += `<tr class="g"><td></td><td colspan="4">${timeBar(s, no)}</td><td colspan="3">${loadBar(s, no)}</td></tr>`;
+    if (f === "C") h += `<tr class="x"><td></td><td colspan="7">${words(s)}</td></tr>`;
+    h += `</tbody>`;
+  }
+  if (f !== "A") h += `<tfoot><tr class="g"><td></td><td colspan="4">${axis}</td><td colspan="3">${axisL}</td></tr></tfoot>`;
+  h += `</table>`;
+  const k = c => `<svg viewBox="0 0 16 12">${hatch}<rect width="16" height="12" fill="${c}"/></svg>`;
+  if (f !== "A") h += `<div class="legend"><span>${k(C_T)}行駛</span><span>${k("url(#hw)")}等待</span><span>${k(C_C)}充電</span><span>${k(C_L)}負載率</span><span><svg viewBox="0 0 16 12"><circle cx="8" cy="6" r="4.8" fill="#fff" stroke="#222" stroke-width="1.8"/></svg>排隊車輛，一圈 1 輛</span></div>`;
+  return h + `</div>`;
+}
+/* 依視窗大小決定字級。以內容最多的介面 C 為準，三種介面使用同一個字級，差異才不會來自大小 */
+function fitBoard() { const w = Math.min(innerWidth, 1800) - 32 - 26 - 316, z = Math.max(14, Math.min(23, (innerHeight - 92) / 34.2, w / 54)); document.documentElement.style.setProperty("--bs", z.toFixed(2) + "px"); return +z.toFixed(2); }
+fitBoard(); addEventListener("resize", fitBoard);
+const DEMO = { id: 1, T: 12, W: 8, C: 28, F: 48, N: 4, U: 4, L: 100, Q: 1 };
+/* 讀圖說明：同樣的畫面，只放一站，並在圖上標號 */
+const guide = f => `<div class="guide">${board([DEMO], f, f !== "A")}</div>${f === "A" ? `<p>由左到右是行駛、等待、充電時間，三項相加就是「預估充電完成」。右邊是樁數、負載率與排隊車輛。</p>` : `<ol class="marks"><li>行駛時間：12 分鐘</li><li>等待時間：8 分鐘，以斜線表示</li><li>充電時間：28 分鐘</li><li>長條的右端：預估充電完成，從現在起 48 分鐘</li><li>負載率：100%，4 樁都在使用中</li><li>排隊車輛：一個圈代表 1 輛</li></ol><p>刻度都從 0 開始，三個站使用相同的刻度，可以直接比較長短。${f === "C" ? "圖下方的文字和表格是相同的數字，不代表建議。" : "圖和表格是相同的數字，不代表建議。"}</p>`}<p class="note">以上數字只是示範。正式作答時會列出三個站，不會出現黑底編號。</p>`;
+const RULE = `<div class="rule"><p><b>第 1 步</b>　排隊車輛 1 輛以上的站，不分配新車輛。只有三站都有排隊時，才略過這一步。</p><p><b>第 2 步</b>　在其餘的站中，找出「預估充電完成」最早的站。</p><p><b>第 3 步</b>　其餘的站中，如果有站的預估充電完成只比最早的站晚 2 分鐘以內（含 2 分鐘），就在這些站之中分配到負載率最低的站；沒有的話，分配到最早的站。</p><p>提醒：充電樁全部使用中（負載率 100%）但沒有車輛排隊的站，仍然可以分配。</p></div>`;
+const STN = ["1 號站", "2 號站", "3 號站"];
+
+/* 一題：畫面在左、作答在右。作答時間從畫面出現起算；記錄第一次點選、改選次數、展開規則次數與離開視窗 */
+function trial13({ key, sts, f, kicker, prompt, instr = "", conf = true, rules = true, feedback = null, min = Q.FAST_MS["1-3"] }) {
+  return new Promise(res => {
+    if (S.halted) return;
+    S.st.starts[key] = (S.st.starts[key] || 0) + 1; save();
+    main().innerHTML = `<section class="sheet wide"><div class="stage b13">${board(sts, f)}<div class="panel"><div class="kicker">${kicker}</div>${instr ? `<div class="instr">${instr}</div>` : ""}
+      <div><div class="ask">${prompt}</div><div class="choices row" style="margin-top:8px">${STN.map((t, i) => `<button class="choice" data-c="${i + 1}" aria-pressed="false">${t}</button>`).join("")}</div></div>
+      ${conf ? `<div><div class="ask">您對這個分配有多大把握？</div>${sliderHTML("conf", "完全沒有把握", "完全確定")}</div>` : ""}
+      <div id="fb" role="status"></div><div class="actions" style="margin-top:0"><button class="btn" id="next" disabled>${feedback ? "確認答案" : "下一題"}</button></div>
+      ${rules ? `<details id="rules"><summary>查看營運規則</summary>${RULE}</details>` : ""}</div></div></section>`;
+    window.scrollTo(0, 0);
+    const stopWatch = watchFocus(); let t0 = performance.now(); const rt = () => Math.round(performance.now() - t0), shown = nowISO();
+    let choice = null, first = null, firstChoice = null, changes = 0, opens = 0, told = false;
+    const sl = conf ? sliderInit("conf", check) : null, nx = $("#next");
+    const gate = speedGate(feedback ? 0 : min, rt, () => { t0 = performance.now(); choice = first = firstChoice = null; changes = 0; if (sl) { sl.value = null; sl.classList.remove("set"); $(".val", sl).textContent = "請在橫條上點選"; } document.querySelectorAll(".choice").forEach(x => x.setAttribute("aria-pressed", "false")); check(); });
+    function check() { nx.disabled = !(choice && (!sl || sl.value != null)); }
+    const d = $("#rules"); if (d) d.addEventListener("toggle", () => { if (d.open) opens++; });
+    document.querySelectorAll(".choice").forEach(b => b.onclick = () => {
+      if (told) return; const c = +b.dataset.c; if (first == null) { first = rt(); firstChoice = c; } else if (c !== choice) changes++;
+      choice = c; document.querySelectorAll(".choice").forEach(x => x.setAttribute("aria-pressed", x === b)); S.tLast = rt(); check();
+    });
+    nx.onclick = async () => {
+      if (feedback && !told) { told = true; const ok = choice === feedback.answer; $("#fb").innerHTML = `<div class="fb ${ok ? "ok" : "bad"}">${ok ? "答對了。" : `這題應分配到 ${feedback.answer} 號站。`}${feedback.why}</div>`; S.tDone = rt(); nx.textContent = "繼續"; return; }
+      nx.disabled = true; const total = rt(); if (!await gate.pass(choice)) return;
+      res(Object.assign({ choice, first_choice: firstChoice, choice_changes: changes, rt_ms: first, rt_final_ms: S.tLast, rt_total_ms: feedback ? S.tDone : total, confidence: sl ? sl.value : "", rule_opens: opens, shown_at: shown, starts: S.st.starts[key], board_w: Math.round($(".board").getBoundingClientRect().width), board_font_px: fitBoard(), pixel_ratio: devicePixelRatio }, stopWatch(), gate.row()));
+    };
+  });
+}
+/* 錯誤型態：選到有排隊的站＝漏第 1 步；選到其餘站中最早、但應再比負載率的站＝漏第 3 步；其餘歸為其他 */
+function errorType(sts, c, ans) { if (c === ans) return ""; const s = sts[c - 1]; if (s.Q > 0) return "skip_step1"; const e = sts.filter(x => x.Q === 0).sort((a, b) => a.F - b.F)[0]; return e.id === c ? "skip_step3" : "other"; }
+
+async function background13() {
+  /* IRB 附件實驗1-3 的 A 部分。圖表素養為中文草稿，須完成翻譯－回譯後定稿 */
+  const G = ["您運用長條圖的能力如何？", "您運用折線圖的能力如何？", "您運用圓餅圖的能力如何？", "您從長條圖判讀某一長條大小的能力如何？", "您從長條圖判斷兩個長條相差多少的能力如何？"];
+  const r = await ask("bg13", () => page(`<h1>背景資料</h1><div class="q"><div class="qt"><span class="num">A1</span>身分</div>${radio("id", ["大學部學生", "研究生", "在職人士", "其他"])}<p style="margin-top:12px">科系／系所與年級，或職業與相關營運經驗年數（選填）<br><input type="text" id="iddetail" class="txt" style="text-transform:none;letter-spacing:0;font-size:1rem;width:100%;margin-top:6px" maxlength="60" autocomplete="off"></p></div><p>以下五題請依您自己的感覺回答。</p>` + G.map((t, i) => `<div class="q"><div class="qt"><span class="num">A2-${i + 1}</span>${t}</div>${scale("g" + i, 6, "一點也不好", "非常好")}</div>`).join(""),
+    { questions: 6, validate: () => !val("id") ? "A1 尚未作答。" : G.every((_, i) => val("g" + i)) ? "" : "A2 還有題目沒有回答。", collect: () => [val("id"), ...G.map((_, i) => +val("g" + i)), $("#iddetail").value.trim()] }));
+  log({ kind: "background", item_id: "identity", value: r[0] }); log({ kind: "background", item_id: "identity_detail", value: r[6] }); G.forEach((_, i) => log({ kind: "graph_literacy", item_id: "SGL" + (i + 1), value: r[i + 1] }));
+}
+
+const RC = [
+  ["某站有 4 樁，全部使用中，另有 1 輛車在排隊。這一站的負載率是多少？", ["75%", "100%", "125%", "150%"], "100%", "負載率只計算使用中的充電樁：4 ÷ 4 = 100%。排隊車輛另外列出，不算進負載率。"],
+  ["上一題的這個站，在其他站沒有排隊時，可以分配新車輛嗎？", ["可以", "不可以"], "不可以", "第 1 步：有車輛排隊的站不分配新車輛，除非三站都有排隊。"],
+  ["兩站都沒有車輛排隊。甲站預估充電完成 40 分鐘、負載率 100%；乙站預估充電完成 42 分鐘、負載率 50%。應該分配到哪一站？", ["甲站", "乙站"], "乙站", "乙站只晚 2 分鐘，在 2 分鐘以內，所以依第 3 步選負載率較低的乙站。"],
+  ["「預估充電完成」是否已經包含行駛、等待與充電時間？", ["是", "否"], "是", "預估充電完成從現在起算，等於行駛、等待與充電時間相加。"]];
+async function ruleCheck() {
+  for (let i = 0; i < RC.length; i++) for (let k = 1; ; k++) {
+    const [q, o, key, why] = RC[i];
+    const a = await ask(`rc${i + 1}_${k}`, () => page(`<h1>規則理解檢核 ${i + 1}／${RC.length}</h1>${k > 1 ? `<div class="fb bad">剛才的答案不正確。${why}請再回答一次。</div>` : ""}<div class="q"><div class="qt">${q}</div>${radio("rc", o)}</div><details><summary>查看營運規則</summary>${RULE}</details>`, { validate: () => val("rc") ? "" : "請選擇一個答案。", collect: () => val("rc") }));
+    log({ kind: "rule_check", item_id: "RC" + (i + 1), value: a, correct: a === key ? 1 : 0, attempt: k });
+    if (a === key) break;
+  }
+  step();
+}
+const PF = ["三站都沒有車輛排隊。1 號站 40 分鐘最早，其他站都晚 5 分鐘以上，所以分配到 1 號站。", "1 號站雖然最早（46 分鐘），但有 1 輛車排隊，不能分配。其餘兩站中 2 號站較早（47 分鐘），3 號站晚 6 分鐘，所以分配到 2 號站。", "三站都沒有車輛排隊。2 號站最早（41 分鐘），1 號站只晚 1 分鐘，在 2 分鐘以內，所以比負載率：1 號站 50% 低於 2 號站 100%，分配到 1 號站。"];
+const INTRO = { A: "接下來的畫面用表格列出三個充電站的資訊。", B: "接下來的畫面有表格，每一站的數字下方另有圖。", C: "接下來的畫面有表格和圖，每一站下方另有一段文字。" };
+
+(async function run() {
+  await openSession();
+  /* 6 種介面順序 × 3 種題組對應＝18 格。網址帶 cell=1–18 時依指定分派，沒有則隨機；取值後存檔，重新整理不會改變 */
+  const u = parseInt(new URLSearchParams(location.search).get("cell"), 10), rnd = Math.floor(rand() * 18);
+  const cell = await ask("cell", async () => u >= 1 && u <= 18 ? u - 1 : rnd), order = [...ORDERS[Math.floor(cell / 3)]], m = cell % 3, setOf = f => "S" + (1 + ("ABC".indexOf(f) + m) % 3);
+  S.meta = { exp: "1-3", cell: cell + 1, format_order: order.join(">"), set_map: "ABC".split("").map(f => f + "=" + setOf(f)).join("|") };
+  S.total = 2 + 3 * (1 + 9 + 1 + 1) + 1;
+  await ask("welcome", () => page(`<h1>第三部分：充電站營運分配</h1><p>這是最後一個部分，約需 20–25 分鐘。</p>
+    <p>請想像您是電動車充電網路的值班營運人員。每一題有一輛需要充電的車輛，系統列出三個候選充電站的即時資訊，請依照營運規則把車輛分配到其中一站。</p>
+    <p>作答會經過三種資訊畫面，每種畫面各有 1 題練習。三種畫面提供的資訊相同，只是呈現方式不同。系統不會標出哪一站較好。每題沒有時間限制，請在答對的前提下盡快作答，系統會記錄作答時間。</p>
+    <p class="note">所有情境與數字都是實驗設定，不代表任何真實充電站。</p>`));
+  await background13(); step();
+  await ask("info", () => page(`<h1>畫面上的資訊</h1><table class="def"><tbody>
+    <tr><td>行駛時間</td><td>從車輛目前位置開到該站需要的分鐘數</td></tr><tr><td>預估等待時間</td><td>抵達後要等多久才有充電樁可用</td></tr><tr><td>充電時間</td><td>開始充電到充電完成的分鐘數。各站充電功率不同，所以時間不同</td></tr>
+    <tr><td>預估充電完成</td><td>從現在起幾分鐘後充電完成，等於行駛、等待與充電時間相加</td></tr><tr><td>站點負載率</td><td>使用中的充電樁數 ÷ 總樁數，最高 100%</td></tr><tr><td>排隊車輛</td><td>目前在該站等候充電的車輛數，不算進負載率</td></tr></tbody></table>
+    <p class="note">充電樁全部使用中時，即使沒有車輛排隊，也要等到有車充完電才能使用，所以等待時間不會是 0。</p>`));
+  await ask("rule", () => page(`<h1>營運規則</h1><p>請依下列順序判斷：</p>${RULE}<p>每一題都可以展開「查看營運規則」。</p>`, { btn: "我了解了" }));
+  await ruleCheck();
+  for (let j = 0; j < 3; j++) {
+    const f = order[j], set = setOf(f), pos = j + 1, base = { format: f, item_set: set, block_pos: pos };
+    await ask("intro_" + f, () => page(`<h1>第 ${pos} 個區塊</h1><p>${INTRO[f]}下面是放大的讀法說明。</p>${guide(f)}<p>先做 1 題練習，不計分。</p>`, { btn: "開始練習", wide: true }));
+    const pr = D13.practice["P" + pos], num = 100 + Math.floor(rand() * 900);
+    const p = await ask("p_" + f, () => trial13({ key: "p_" + f, sts: pr.stations, f, kicker: `第 ${pos} 區塊　練習題`, prompt: `車輛 #${num} 需要充電。請依營運規則分配。`, feedback: { answer: pr.answer, why: PF[j] } }));
+    log(Object.assign({ kind: "practice", item_id: "P" + pos, answer_key: pr.answer, correct: p.choice === pr.answer ? 1 : 0 }, base, p)); step();
+    await ask("go_" + f, () => page(`<h1>正式題</h1><p>練習結束。接下來是正式題，作答後不會顯示答案。</p>`, { btn: "開始" }));
+    const list = shuffle(D13.items.filter(i => i.set === set)).map(it => ({ it })), ac = D13.attention["AC-" + pos]; list.splice(2 + Math.floor(rand() * 5), 0, { ac });
+    const hist = [];
+    for (let n = 0; n < list.length; n++) {
+      const { it } = list[n], v = 100 + Math.floor(rand() * 900), kicker = `第 ${pos} 區塊　第 ${n + 1}／${list.length + 1} 題`;
+      if (it) {
+        const one = async tag => { const r = await ask("t_" + it.item_id + tag, () => trial13({ key: "t_" + it.item_id + tag, sts: it.stations, f, kicker: kicker + (tag ? "（重新回答）" : ""), prompt: `車輛 #${v} 需要充電。請依營運規則分配。` }));
+        log(Object.assign({ kind: "allocation", item_id: it.item_id, item_base: it.base, item_type: it.type, trial_pos: n + 1, answer_key: it.answer, correct: r.choice === it.answer ? 1 : 0, error_type: errorType(it.stations, r.choice, it.answer) }, base, r, tag ? { attempt: 2 } : {})); return { index: S.cursor - 1, sig: r.choice, ms: r.rt_total_ms }; };
+        hist.push(Object.assign(await one(""), { redo: () => one("_r") })); await sameCheck("13_" + f, hist, Q.SAME_RUN, () => true);
+      } else {
+        const r = await ask("ac_" + f, () => trial13({ key: "ac_" + f, sts: ac.stations, f, kicker, prompt: `車輛 #${v} 需要充電。`, instr: `本題請直接選擇「${ac.answer} 號站」。`, min: Q.FAST_MS["1-3q"] }));
+        log(Object.assign({ kind: "attention", item_id: "AC-" + pos, trial_pos: n + 1, answer_key: ac.answer, correct: r.choice === ac.answer ? 1 : 0 }, base, r));
+      }
+      step();
+    }
+    const q = D13.comprehension["Q-" + set], r = await ask("q_" + f, () => trial13({ key: "q_" + f, sts: q.stations, f, kicker: `第 ${pos} 區塊　第 10／10 題`, prompt: "目前三個站點中，哪一站的負載率最高？", conf: false, rules: false, min: Q.FAST_MS["1-3q"] }));
+    log(Object.assign({ kind: "comprehension", item_id: "Q-" + set, answer_key: q.answer, correct: r.choice === q.answer ? 1 : 0 }, base, r)); step();
+    const e = await ask("effort_" + f, () => page(`<h1>這個區塊結束了</h1><div class="q"><div class="qt"><span class="num">C1</span>剛才這個區塊的作答，您覺得需要花多少心力？</div>${scale("eff", 9, "非常非常少的心力", "非常非常多的心力")}</div>`, { validate: () => val("eff") ? "" : "請點選一個數字。", collect: () => +val("eff") }));
+    log(Object.assign({ kind: "effort", item_id: "effort", value: e }, base)); step();
+    if (j < 2) await ask("rest_" + pos, () => page(`<h1>休息一下</h1><p>第 ${pos} 個區塊完成了。您可以休息片刻，準備好再繼續。</p>`, { btn: "開始下一個區塊" }));
+  }
+  const D1 = ["行駛時間", "等待時間", "充電完成時間", "站點負載", "圖表", "文字說明"], ex = D13.practice.P1.stations;
+  const post = await ask("post", () => page(`<h1>關於三種畫面</h1><div class="q"><div class="qt"><span class="num">D1</span>作答時，您主要依據哪些資訊做判斷？（可複選）</div>${checks("d1", D1)}</div>` +
+    [["A", "D2"], ["B", "D3"], ["C", "D4"]].map(([f, id]) => `<div class="q"><div class="qt"><span class="num">${id}</span>若實際工作中使用，您願意使用${FMT[f]}的程度</div><div class="thumb">${board(ex, f)}</div>${scale("w" + f, 7, "非常不願意", "非常願意")}</div>`).join(""),
+    { questions: 4, validate: () => !vals("d1").length ? "D1 尚未作答。" : ["A", "B", "C"].every(f => val("w" + f)) ? "" : "D2 到 D4 還有題目沒有回答。", collect: () => [vals("d1").join("｜"), +val("wA"), +val("wB"), +val("wC")] }));
+  log({ kind: "post", item_id: "D1_info_used", value: post[0] }); ["A", "B", "C"].forEach((f, i) => log({ kind: "post", item_id: "D" + (i + 2) + "_willing_" + f, value: post[i + 1], format: f })); step();
+  const sug = await ask("suggest", () => page(`<h1>其他建議（選填）</h1><p>關於這次的題目或畫面，您有任何建議嗎？沒有的話請直接按「完成」。</p><textarea id="sug" class="out" style="font:inherit" maxlength="500" aria-label="其他建議"></textarea>`, { btn: "完成", collect: () => $("#sug").value.trim() }));
+  log({ kind: "post", item_id: "suggestion", value: sug });
+  await exportPage("謝謝您完成填答", `${rewardHTML()}<h2>研究目的說明</h2><p>第一部分想了解，系統建議直接前往時，預測電量高出所需電量多少，人們才願意照建議做，以及電量預測的可能範圍是否影響決定。</p><p>第二部分想了解，人們如何衡量在充電站等待與多開一段路，以及畫面另外顯示總時間會不會改變這個權衡。</p><p>第三部分想了解，同樣的充電站資訊用表格、表格加圖、表格加圖再加文字呈現，是否影響判斷的正確率、時間、心力與把握程度。</p><p>您的作答沒有好壞之分。結果會用來設計更容易理解的電動車路線規劃與充電系統。</p><p>可以關閉這個網頁了。</p>`);
+})();
+</script>
+</body>
+</html>

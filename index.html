@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電動車充電決策研究問卷</title>
+<link rel="stylesheet" href="shared/survey.css">
+</head>
+<body>
+<header class="bar"><span class="title">電動車充電決策研究問卷</span></header>
+<main><section class="sheet"><h1>電動車充電決策研究問卷</h1>
+<p>謝謝您參與。問卷分成三個部分，合計約 50–70 分鐘，每個部分之間可以休息。</p>
+<ol class="plain"><li>看導航短片，決定直接前往或先去充電（約 15–20 分鐘）</li><li>比較兩個充電站，選出比較願意前往的一站（約 15–25 分鐘）</li><li>依營運規則，把車輛分配到充電站（約 20–25 分鐘）</li></ol>
+<p>請使用 13 吋以上螢幕的電腦，把瀏覽器視窗放到最大，並在同一個瀏覽器做完。中途離開後再打開本頁，會從中斷的地方接續。</p>
+<p>請仔細看完每一題再回答。回答太快或連續多題選同一個答案時，系統會請您重新填寫。</p>
+<div class="actions"><a class="btn" id="go" href="part1/index.html">開始填答</a></div></section></main>
+<script>
+/* 依這台電腦上的進度，直接帶到下一個還沒做完的部分 */
+try {
+  const p = JSON.parse(localStorage.getItem("ev:active") || "null"), d = p && JSON.parse(localStorage.getItem("ev:done:" + p) || "[]"), g = document.getElementById("go");
+  if (d && d.length) { g.href = "part" + Math.min(3, d.length + 1) + "/index.html"; g.textContent = d.length === 3 ? "查看完成頁" : "接續第" + "一二三"[d.length] + "部分"; }
+} catch (e) { /* 無法使用儲存空間 */ }
+</script>
+</body>
+</html>
