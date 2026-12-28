@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>電動車充電決策研究問卷</title>
-<link rel="stylesheet" href="../shared/survey.css?v=20261229b">
+<link rel="stylesheet" href="../shared/survey.css?v=20261229c">
 </head>
 <body>
 <header class="bar">
@@ -13,10 +13,10 @@
   <span class="prog"><i><b id="pbar"></b></i><span id="ptxt">0%</span></span>
 </header>
 <main></main>
-<script>const APP = { exp: "1-2", ns: "ev:", prefix: "P", first: false }, SURVEY_VERSION = "1-2_R4.0", ANIMATION_VERSION = "S";</script>
-<script src="params.js?v=20261229b"></script>
-<script src="../shared/config.js?v=20261229b"></script>
-<script src="../shared/survey.js?v=20261229b"></script>
+<script>const APP = { exp: "1-2", ns: "ev:", prefix: "P", first: false }, SURVEY_VERSION = "1-2_R5.0", ANIMATION_VERSION = "S2";</script>
+<script src="params.js?v=20261229c"></script>
+<script src="../shared/config.js?v=20261229c"></script>
+<script src="../shared/survey.js?v=20261229c"></script>
 <script>
 /* 參數與 spec_1-2 相同：實際 1 分鐘 = 0.2 秒；等待較多的一站行駛 5 分鐘；適應性題每組 4 步 */
 /* FIXED、STEPS、FINAL、WAIT_DIFFS、HEAVY_DRIVE、LIGHT_WAIT 在 params.js，由影片生成程式依同一份設定檔產生 */
@@ -32,7 +32,7 @@ async function trial({ fmt, heavy, light, lightPos, kicker, confidence, instruct
   const st = stage(fmt, heavy, light, lightPos);
   const row = await ask("trial_" + meta.item_id, () => videoTrial({
     key: "trial_" + meta.item_id, allowSkip: meta.kind !== "adaptive",     // 適應題必須作答，否則階梯無法往下走
-    src: `videos_ab/${st.name}.mp4`, still: `stills_ab/${st.name}.png`, kicker,
+    src: `videos_r5/${st.name}.mp4`, still: `stills_r5/${st.name}.png`, kicker,
     panelWait: "影片播放中，先播放 A，再播放 B，播放結束後才能作答。兩個充電站除了行駛與等待時間，其他條件相同。",
     build(panel, done, rt) {
       panel.insertAdjacentHTML("beforeend", `${instruction ? `<div class="instr">${instruction}</div>` : ""}
@@ -79,7 +79,7 @@ async function adaptive(fmt, diff, blockPos, label) {
 
 async function introAndCheck() {
   for (let k = 1; ; k++) {
-    await ask("intro_" + k, () => videoTrial({ key: "intro_" + k, src: "videos_ab/V12_INTRO.mp4", kicker: "情境說明影片（約 1 分鐘，無聲音）", panelWait: "影片播完後可以繼續。", layout: "stack",
+    await ask("intro_" + k, () => videoTrial({ key: "intro_" + k, src: "videos_r5/V12_INTRO.mp4", kicker: "情境說明影片（約 1 分鐘，無聲音）", panelWait: "影片播完後可以繼續。", layout: "stack",
       build(panel, done) { panel.insertAdjacentHTML("beforeend", `<div class="actions" style="margin-top:0"><button class="btn" id="next">繼續</button></div>`); $("#next").onclick = () => done({}); } }));
     const a = await ask("cc_" + k, () => page(`<h1>理解檢核</h1><figure><img src="stills/CC2.png" alt="兩條時間軌道：第 ① 段為深色，第 ② 段為斜線"></figure>
       <div class="q"><div class="qt">畫面中，哪一段代表到站後排隊等待的時間？</div>${radio("cc2", ["第 ① 段", "第 ② 段"])}</div>`,
@@ -95,8 +95,8 @@ async function introAndCheck() {
 async function block(fmt, k) {
   const pos = k + 1;
   await ask("block_" + fmt, () => page(`<h1>第 ${pos} 個區塊</h1><p>${fmt === "F"
-    ? "接下來的題目，畫面會分別顯示每個充電站的行駛時間與等待時間。"
-    : "接下來的題目，畫面除了行駛時間與等待時間，還會另外顯示開始充電前總時間。"}</p>
+    ? "接下來的題目，畫面會把行駛時間與等待時間分成兩條顯示。"
+    : "接下來的題目，畫面會把行駛時間與等待時間接成一條，並顯示開始充電前總時間。"}</p>
     <p>先做兩題練習，不計分。部分題目會依您前一題的回答調整數字。</p>`, { btn: "開始練習" }));
   await trial({ fmt, heavy: [15, 20], light: [10, 5], lightPos: "B", kicker: `第 ${pos} 區塊　練習 1／2`, confidence: false, meta: { kind: "practice", item_id: `PR_${fmt}_DOM`, block_pos: pos } });
   await trial({ fmt, heavy: [5, 15], light: [15, 5], lightPos: "B", kicker: `第 ${pos} 區塊　練習 2／2`, confidence: false, meta: { kind: "practice", item_id: `PR_${fmt}_TRD`, block_pos: pos } });
